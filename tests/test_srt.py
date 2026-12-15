@@ -221,6 +221,15 @@ def test_compose_and_parse_strict_mode(content):
     assert parsed_unstrict.content == sub.content.replace("\r\n", "\n")
 
 
+@pytest.mark.parametrize(
+    "negative_td",
+    [timedelta(seconds=-1), timedelta(milliseconds=-500), timedelta(hours=-2)],
+)
+def test_timedelta_to_srt_timestamp_negative_raises(negative_td):
+    with pytest.raises(ValueError):
+        srt.timedelta_to_srt_timestamp(negative_td)
+
+
 @given(st.integers(min_value=1, max_value=TIMEDELTA_MAX_DAYS))
 def test_timedelta_to_srt_timestamp_can_go_over_24_hours(days):
     srt_timestamp = srt.timedelta_to_srt_timestamp(timedelta(days=days))
