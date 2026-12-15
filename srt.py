@@ -222,7 +222,14 @@ def timedelta_to_srt_timestamp(timedelta_timestamp):
                                                    SRT timestamp
     :returns: The timestamp in SRT format
     :rtype: str
+    :raises ValueError: If the timestamp is negative, as SRT timestamps
+                        cannot represent times before zero
     """
+
+    if timedelta_timestamp < ZERO_TIMEDELTA:
+        raise ValueError(
+            "SRT timestamps cannot be negative: {}".format(timedelta_timestamp)
+        )
 
     hrs, secs_remainder = divmod(timedelta_timestamp.seconds, SECONDS_IN_HOUR)
     hrs += timedelta_timestamp.days * HOURS_IN_DAY
