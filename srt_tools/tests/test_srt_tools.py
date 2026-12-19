@@ -115,3 +115,27 @@ def test_tools_support():
 
     for args in matrix:
         assert_supports_all_io_methods(*args)
+
+
+def test_deduplicate_interleaved_groups(tmpdir):
+    # The second A is marked for deletion before the earlier second B.
+    source = tmpdir.join("interleaved.srt")
+    source.write(
+        "1\n00:00:01,000 --> 00:00:02,000\nB\n\n"
+        "2\n00:00:02,000 --> 00:00:03,000\nA\n\n"
+        "3\n00:00:03,000 --> 00:00:04,000\nB\n\n"
+        "4\n00:00:04,000 --> 00:00:05,000\nA\n\n"
+    )
+    output = run_srt_util(
+        [sys.executable, "srt_tools/srt-deduplicate", "-i", str(source)]
+    )
+    assert output.splitlines() == [
+        "1",
+        "00:00:01,000 --> 00:00:02,000",
+        "B",
+        "",
+        "2",
+        "00:00:02,000 --> 00:00:03,000",
+        "A",
+        "",
+    ]

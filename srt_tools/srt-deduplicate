@@ -69,10 +69,10 @@ def deduplicate_subs(orig_subs, acceptable_diff):
             )
             indices_to_remove.append(next_idx)
 
-    offset = 0
-    for idx in indices_to_remove:
-        del orig_subs[idx - offset]
-        offset += 1
+    # Duplicates were found in content order, not original input order.
+    # Delete from the end so earlier positions remain valid.
+    for idx in sorted(indices_to_remove, reverse=True):
+        del orig_subs[idx]
 
 
 def main():
