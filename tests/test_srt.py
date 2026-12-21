@@ -771,3 +771,17 @@ def test_parse_file_with_missing_index(input_subs):  # cf. issue #51
 
     # ...and sort the same.
     assert srt.compose(subs_no_index) == srt.compose(subs_zero_index)
+
+
+def test_reindex_mixed_missing_and_numbered_indices_at_same_time():
+    start = timedelta(seconds=1)
+    end = timedelta(seconds=2)
+    subs = [
+        srt.Subtitle(1, start, end, "numbered"),
+        srt.Subtitle(None, start, end, "missing"),
+        srt.Subtitle(0, start, end, "zero"),
+    ]
+
+    result = list(srt.sort_and_reindex(subs))
+    assert [sub.content for sub in result] == ["missing", "zero", "numbered"]
+    assert [sub.index for sub in result] == [1, 2, 3]

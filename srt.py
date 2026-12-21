@@ -129,10 +129,11 @@ class Subtitle(object):
         return isinstance(other, Subtitle) and vars(self) == vars(other)
 
     def __lt__(self, other):
-        return (self.start, self.end, self.index) < (
+        # Use the same default for missing indices as to_srt().
+        return (self.start, self.end, self.index or 0) < (
             other.start,
             other.end,
-            other.index,
+            other.index or 0,
         )
 
     def __repr__(self):
