@@ -96,7 +96,7 @@ def main():
                     sub.content = BOTTOM + sub.content
             muxed_subs.append(sub)
 
-    if args.no_time_matching or not args.top_and_bottom:
+    if not (args.no_time_matching or args.top_and_bottom):
         merge_subs(muxed_subs, args.ms, "start", args.width)
         merge_subs(muxed_subs, args.ms, "end", args.width)
 
