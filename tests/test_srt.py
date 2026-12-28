@@ -322,6 +322,69 @@ def test_parsing_no_content(subs):
     subs_eq(reparsed_subtitles, subs)
 
 
+def test_sort_subtitles_keeps_empty_subtitles_and_indexes():
+    later = CONTENTLESS_SUB(content="later", index=7)
+    earlier = CONTENTLESS_SUB(content="", index=42, start=timedelta(0))
+    subs = [later, earlier]
+
+    result = srt.sort_subtitles(iter(subs))
+
+    assert result[0] is earlier
+    assert result[1] is later
+    assert [sub.index for sub in subs] == [7, 42]
+
+
+def test_filter_subtitles_keeps_order_and_indexes():
+    later = CONTENTLESS_SUB(content="later", index=7)
+    earlier = CONTENTLESS_SUB(content="earlier", index=None, start=timedelta(0))
+    subs = [
+        later,
+        CONTENTLESS_SUB(content="  ", index=None),
+        CONTENTLESS_SUB(content="negative", start=timedelta(seconds=-1)),
+        CONTENTLESS_SUB(content="zero duration", end=timedelta(seconds=1)),
+        earlier,
+    ]
+
+    result = list(srt.filter_subtitles(iter(subs)))
+
+    assert len(result) == 2
+    assert result[0] is later
+    assert result[1] is earlier
+    assert [sub.index for sub in result] == [7, None]
+
+
+def test_reindex_streams_without_sorting_or_skipping():
+    later = CONTENTLESS_SUB(content="later", index=None, proprietary="metadata")
+    earlier = CONTENTLESS_SUB(content="", index=42, start=timedelta(0))
+    source = iter([later, earlier])
+
+    result = srt.reindex(source, start_index=8)
+    first = next(result)
+    assert first.index == 8
+    assert first.proprietary == "metadata"
+    assert later.index is None
+    assert next(source) is earlier
+
+    result = list(srt.reindex([later, earlier], in_place=True))
+    assert result[0] is later
+    assert result[1] is earlier
+    assert [sub.index for sub in result] == [1, 2]
+
+
+def test_sort_and_reindex_defers_consumption_and_leaves_skipped_indexes_alone():
+    blank = CONTENTLESS_SUB(content="", index=9)
+    kept = CONTENTLESS_SUB(content="kept", index=10)
+    source = iter([blank, kept])
+    result = srt.sort_and_reindex(source, start_index=7, in_place=True)
+    assert next(source) is blank
+    assert list(result) == [kept]
+    assert kept.index == 7
+
+    assert list(srt.sort_and_reindex([blank, kept], in_place=True)) == [kept]
+    assert blank.index == 9
+    assert kept.index == 1
+
+
 @given(st.lists(subtitles()), st.lists(subtitles()), st.text(alphabet="\n\r\t "))
 def test_subs_missing_content_removed(content_subs, contentless_subs, contentless_text):
     for sub in contentless_subs:

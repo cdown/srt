@@ -253,6 +253,58 @@ def srt_timestamp_to_timedelta(timestamp):
     return timedelta(hours=hrs, minutes=mins, seconds=secs, milliseconds=msecs)
 
 
+def sort_subtitles(subtitles):
+    """
+    Return a new list of the original subtitles ordered by start time, then
+    end time, then index. Keep all subtitles and leave their indexes alone.
+
+    :param subtitles: An iterable of :py:class:`Subtitle` objects
+    :rtype: list of :py:class:`Subtitle` objects
+    """
+    return sorted(subtitles)
+
+
+def filter_subtitles(subtitles):
+    """
+    Yield the original subtitles in input order, skipping those with blank
+    content, a negative start time, or an end time at or before the start.
+    Indexes are preserved, so the result may have gaps.
+
+    :param subtitles: An iterable of :py:class:`Subtitle` objects
+    :rtype: :term:`generator` of :py:class:`Subtitle` objects
+    """
+    for subtitle in subtitles:
+        try:
+            _should_skip_sub(subtitle)
+        except _ShouldSkipException as thrown_exc:
+            if subtitle.index is None:
+                LOG.info("Skipped subtitle with no index: %s", thrown_exc)
+            else:
+                LOG.info("Skipped subtitle at index %d: %s", subtitle.index, thrown_exc)
+            continue
+
+        yield subtitle
+
+
+def reindex(subtitles, start_index=1, in_place=False):
+    """
+    Number subtitles consecutively in input order, without sorting or
+    skipping any. To close gaps after filtering, use
+    ``reindex(filter_subtitles(subtitles))``.
+
+    :param subtitles: An iterable of :py:class:`Subtitle` objects
+    :param int start_index: The index to start from
+    :param bool in_place: Modify the original subtitles instead of making copies
+    :rtype: :term:`generator` of :py:class:`Subtitle` objects
+    """
+    for sub_num, subtitle in enumerate(subtitles, start=start_index):
+        if not in_place:
+            subtitle = Subtitle(**vars(subtitle))
+
+        subtitle.index = sub_num
+        yield subtitle
+
+
 def sort_and_reindex(subtitles, start_index=1, in_place=False, skip=True):
     """
     Reorder subtitles to be sorted by start time order, and rewrite the indexes
@@ -260,13 +312,11 @@ def sort_and_reindex(subtitles, start_index=1, in_place=False, skip=True):
     expected fashion after, for example, times were changed in some subtitles
     and they may need to be resorted.
 
-    If skip=True, subtitles will also be skipped if they are considered not to
-    be useful. Currently, the conditions to be considered "not useful" are as
-    follows:
+    If skip=True, omit subtitles according to :py:func:`filter_subtitles`.
 
-    - Content is empty, or only whitespace
-    - The start time is negative
-    - The start time is equal to or later than the end time
+    This helper is deprecated. For new code, use
+    ``reindex(filter_subtitles(sort_subtitles(subtitles)))``, leaving out
+    any steps you do not need.
 
     .. doctest::
 
@@ -285,31 +335,15 @@ def sort_and_reindex(subtitles, start_index=1, in_place=False, skip=True):
     :param int start_index: The index to start from
     :param bool in_place: Whether to modify subs in-place for performance
                           (version <=1.0.0 behaviour)
-    :param bool skip: Whether to skip subtitles considered not useful (see
-                      above for rules)
+    :param bool skip: Whether to apply :py:func:`filter_subtitles`
     :returns: The sorted subtitles
     :rtype: :term:`generator` of :py:class:`Subtitle` objects
     """
-    skipped_subs = 0
-    for sub_num, subtitle in enumerate(sorted(subtitles), start=start_index):
-        if not in_place:
-            subtitle = Subtitle(**vars(subtitle))
+    ordered = sort_subtitles(subtitles)
+    if skip:
+        ordered = filter_subtitles(ordered)
 
-        if skip:
-            try:
-                _should_skip_sub(subtitle)
-            except _ShouldSkipException as thrown_exc:
-                if subtitle.index is None:
-                    LOG.info("Skipped subtitle with no index: %s", thrown_exc)
-                else:
-                    LOG.info(
-                        "Skipped subtitle at index %d: %s", subtitle.index, thrown_exc
-                    )
-                skipped_subs += 1
-                continue
-
-        subtitle.index = sub_num - skipped_subs
-
+    for subtitle in reindex(ordered, start_index=start_index, in_place=in_place):
         yield subtitle
 
 
