@@ -40,6 +40,7 @@ RGX_TIMESTAMP_PARSEABLE = r"^{}$".format(
     )
 )
 RGX_INDEX = r"-?[0-9]+\.?[0-9]*"
+RGX_ARROW = r" *-[ -] *> *"
 RGX_PROPRIETARY = r"[^\r\n]*"
 RGX_CONTENT = r".*?"
 RGX_POSSIBLE_CRLF = r"\r?\n"
@@ -47,7 +48,7 @@ RGX_POSSIBLE_CRLF = r"\r?\n"
 TS_REGEX = re.compile(RGX_TIMESTAMP_PARSEABLE)
 MULTI_WS_REGEX = re.compile(r"\n\n+")
 SRT_REGEX = re.compile(
-    r"\s*(?:({idx})\s*{eof})?({ts}) *-[ -] *> *({ts}) ?({proprietary})(?:{eof}|\Z)({content})"
+    r"\s*(?:({idx})\s*{eof})?({ts}){arrow}({ts}) ?({proprietary})(?:{eof}|\Z)({content})"
     # Many sub editors don't add a blank line to the end, and many editors and
     # players accept that. We allow it to be missing in input.
     #
@@ -59,7 +60,9 @@ SRT_REGEX = re.compile(
     # This means that when you are, say, only keeping chs, and the line only
     # contains english, you end up with not only no content, but also all of
     # the content lines are stripped instead of retaining a newline.
-    r"(?:{eof}|\Z)(?:{eof}|\Z|(?=(?:{idx}\s*{eof}{ts})))"
+    # Without a blank line, require a full time range. A number followed
+    # by a clock time alone can be part of the subtitle content.
+    r"(?:{eof}|\Z)(?:{eof}|\Z|(?={idx}\s*{eof}{ts}{arrow}{ts}))"
     # Some SRT blocks, while this is technically invalid, have blank lines
     # inside the subtitle content. We look ahead a little to check that the
     # next lines look like an index and a timestamp as a best-effort
@@ -67,6 +70,7 @@ SRT_REGEX = re.compile(
     r"(?=(?:(?:{idx}\s*{eof})?{ts}|\Z))".format(
         idx=RGX_INDEX,
         ts=RGX_TIMESTAMP,
+        arrow=RGX_ARROW,
         proprietary=RGX_PROPRIETARY,
         content=RGX_CONTENT,
         eof=RGX_POSSIBLE_CRLF,

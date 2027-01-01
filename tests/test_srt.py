@@ -262,6 +262,11 @@ def test_subtitle_from_scratch_equality(subtitle):
     assert hash(sub_1) == hash(sub_2)
 
 
+def test_parse_numeric_line_followed_by_clock_time():
+    sub = CONTENTLESS_SUB(content="Race results\n1\n00:02:35")
+    subs_eq(srt.parse(sub.to_srt()), [sub])
+
+
 @given(st.lists(subtitles()))
 def test_parsing_spaced_arrow(subs):
     spaced_block = srt.compose(subs, reindex=False, strict=False).replace("-->", "- >")
